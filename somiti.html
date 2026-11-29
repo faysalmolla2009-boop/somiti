@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>সমিতি ব্যবস্থাপনা</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Noto Sans Bengali", "Segoe UI", sans-serif; background: #f4f6f8; color: #1f2937; }
+header { background: #0f766e; color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; }
+header h1 { font-size: 18px; margin: 0; }
+main { max-width: 900px; margin: 18px auto; padding: 0 14px; }
+.card { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.card h2 { font-size: 16px; margin: 0 0 12px; color: #0f766e; }
+.login-card { max-width: 420px; margin: 30px auto; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: #ecfdf5; border-radius: 8px; padding: 12px; text-align: center; }
+.stat b { display: block; font-size: 20px; color: #0f766e; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+input, select, textarea { width: 100%; padding: 10px; margin: 6px 0 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; }
+button { background: #0f766e; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+button:disabled { background: #94a3b8; cursor: default; }
+button.secondary { background: #64748b; }
+button.danger { background: #b91c1c; }
+button.small { padding: 5px 10px; font-size: 12px; }
+.badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 12px; }
+.ok { background: #dcfce7; color: #166534; }
+.bad { background: #fee2e2; color: #991b1b; }
+.muted { color: #6b7280; font-size: 13px; }
+.msg { margin-top: 10px; font-size: 14px; }
+.error { color: #b91c1c; }
+.success { color: #166534; }
+.hidden { display: none !important; }
+a { color: #0f766e; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>সমিতি ব্যবস্থাপনা</h1>
+  <button class="secondary small hidden" id="logoutBtn" onclick="auth.signOut()">লগআউট</button>
+</header>
+
+<!-- ============ লগইন / সাইনআপ ============ -->
+<main id="loginView" class="hidden">
+  <div class="card login-card">
+    <h2 id="authTitle">লগইন করুন</h2>
+
+    <form id="loginForm">
+      <label>ইমেইল</label>
+      <input type="email" id="loginEmail" required>
+      <label>পাসওয়ার্ড</label>
+      <input type="password" id="loginPassword" required minlength="6">
+      <button type="submit">লগইন</button>
+    </form>
+
+    <form id="signupForm" class="hidden">
+      <label>নাম</label>
+      <input type="text" id="name" required>
+      <label>ফোন নম্বর</label>
+      <input type="tel" id="phone" required>
+      <label>ইমেইল</label>
+      <input type="email" id="signupEmail" required>
+      <label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+      <input type="password" id="signupPassword" required minlength="6">
+      <button type="submit">সাইনআপ</button>
+    </form>
+
+    <p class="muted" style="margin-top:14px;">
+      <a href="#" id="toggleMode">নতুন সদস্য? সাইনআপ করুন</a>
+    </p>
+    <div id="authMsg" class="msg"></div>
+  </div>
+</main>
+
+<!-- ============ অনুমোদনের অপেক্ষায় ============ -->
+<main id="pendingView" class="hidden">
+  <div class="card login-card">
+    <h2>অপেক্ষা করুন</h2>
+    <p>আপনার সাইনআপ সম্পন্ন হয়েছে। অ্যাডমিনের অনুমোদনের পর আপনি সমিতির পাতা দেখতে পারবেন।</p>
+  </div>
+</main>
+
+<!-- ============ সদস্যের পাতা ============ -->
+<main id="memberView" class="hidden">
+  <div class="card">
+    <h2 id="welcome">স্বাগতম</h2>
+    <p>এই মাসের কিস্তি: <b id="myPayStatus">-</b></p>
+    <p>আমার লটারি অবস্থা: <b id="myWinStatus">-</b></p>
+    <p class="muted">মাসিক কিস্তি: <b id="amount"></b> রিয়াল, প্রতি মাসের ৫ তারিখের মধ্যে</p>
+    <p class="muted">পরবর্তী লটারি: <span id="nextDraw"></span></p>
+  </div>
+
+  <div class="card">
+    <h2>এই মাসের বিজয়ী</h2>
+    <p id="thisWinner" class="muted">এখনো লটারি হয়নি।</p>
+  </div>
+
+  <div class="card">
+    <h2>বিজয়ীদের তালিকা</h2>
+    <table>
+      <thead><tr><th>মাস</th><th>বিজয়ী</th><th>পুরস্কার (রিয়াল)</th></tr></thead>
+      <tbody id="historyBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>নোটিশ</h2>
+    <div id="notices" class="muted">কোনো নোটিশ নেই।</div>
+  </div>
+</main>
+
+<!-- ============ অ্যাডমিনের পাতা ============ -->
+<main id="adminView" class="hidden">
+  <div class="card">
+    <h2 id="monthTitle">মাস</h2>
+    <div class="stats">
+      <div class="stat"><span class="muted">মোট সদস্য</span><b id="statTotal">0</b></div>
+      <div class="stat"><span class="muted">এই মাসে পরিশোধ</span><b id="statPaid">0</b></div>
+      <div class="stat"><span class="muted">বাকি</span><b id="statDue">0</b></div>
+      <div class="stat"><span class="muted">মোট সংগ্রহ (রিয়াল)</span><b id="statAmount">0</b></div>
+    </div>
+    <p class="muted">পরবর্তী লটারি: <span id="adminNextDraw"></span></p>
+  </div>
+
+  <div class="card">
+    <h2>অনুমোদনের অপেক্ষায় সদস্য</h2>
+    <table>
+      <thead><tr><th>নাম</th><th>ফোন</th><th>ইমেইল</th><th></th></tr></thead>
+      <tbody id="pendingBody"></tbody>
+    </table>
+    <p id="pendingEmpty" class="muted hidden">কেউ অপেক্ষায় নেই।</p>
+  </div>
+
+  <div class="card">
+    <h2>সদস্য ও এই মাসের কিস্তি</h2>
+    <table>
+      <thead><tr><th>নাম</th><th>ফোন</th><th>কিস্তি</th><th>লটারি</th></tr></thead>
+      <tbody id="membersBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>এই মাসের লটারি</h2>
+    <p id="drawStatus" class="muted"></p>
+    <button id="drawBtn" onclick="runDraw()">লটারি চালান</button>
+    <p class="muted" style="margin-top:12px;">জায়গা হস্তান্তর (জরুরি অবস্থায় বিজয়ীর পুরস্কার অন্য সদস্যকে):</p>
+    <select id="transferTo"></select>
+    <button class="secondary" onclick="transferPrize()">হস্তান্তর করুন</button>
+    <div id="drawMsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>নতুন চক্র</h2>
+    <p class="muted">সবাই জেতার পর চক্র রিসেট করা যাবে। সবার নাম আবার লটারিতে ফিরবে।</p>
+    <button class="danger" onclick="newCycle()">নতুন চক্র শুরু করুন</button>
+  </div>
+
+  <div class="card">
+    <h2>সদস্যদের নোটিশ</h2>
+    <textarea id="noticeText" rows="3" placeholder="নোটিশ লিখুন"></textarea>
+    <button onclick="postNotice()">প্রকাশ করুন</button>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+// ======================================================
+// Firebase কনফিগ
+// ======================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyC3PltC7XsL31kjoqZeDmmPaAwwwkGhMT0",
+  authDomain: "dammam-cc5eb.firebaseapp.com",
+  projectId: "dammam-cc5eb",
+  storageBucket: "dammam-cc5eb.firebasestorage.app",
+  messagingSenderId: "434436572671",
+  appId: "1:434436572671:web:29b1c6058d17736c0153ca"
+};
+
+const APP_SETTINGS = { monthlyAmount: 500, drawDay: 5 };
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const KEY = monthKey();
+let members = [], pending = [], paidMap = {}, drawDoc = null;
+
+// ---------- সাধারণ সহায়ক ----------
+function monthKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+function nextDrawDate() {
+  const now = new Date();
+  let d = new Date(now.getFullYear(), now.getMonth(), APP_SETTINGS.drawDay);
+  if (now.getDate() > APP_SETTINGS.drawDay) d = new Date(now.getFullYear(), now.getMonth() + 1, APP_SETTINGS.drawDay);
+  return d;
+}
+function formatBn(n) { return Number(n).toLocaleString("bn-BD"); }
+function formatDate(d) { return d.toLocaleDateString("bn-BD", { day: "numeric", month: "long", year: "numeric" }); }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function showView(id) {
+  ["loginView", "pendingView", "memberView", "adminView"].forEach((v) =>
+    document.getElementById(v).classList.toggle("hidden", v !== id));
+}
+function setAuthMsg(text, cls = "error") {
+  const el = document.getElementById("authMsg");
+  el.className = "msg " + cls;
+  el.textContent = text;
+}
+function eligibleList() {
+  return members.filter((m) => paidMap[m.id] && !m.won);
+}
+
+// ---------- লগইন / সাইনআপ ----------
+document.getElementById("toggleMode").addEventListener("click", (e) => {
+  e.preventDefault();
+  const isLogin = document.getElementById("loginForm").classList.contains("hidden");
+  document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
+  document.getElementById("signupForm").classList.toggle("hidden", isLogin);
+  document.getElementById("authTitle").textContent = isLogin ? "লগইন করুন" : "নতুন সাইনআপ";
+  e.target.textContent = isLogin ? "নতুন সদস্য? সাইনআপ করুন" : "আগে থেকে অ্যাকাউন্ট আছে? লগইন করুন";
+  setAuthMsg("", "");
+});
+
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await auth.signInWithEmailAndPassword(
+      document.getElementById("loginEmail").value.trim(),
+      document.getElementById("loginPassword").value);
+  } catch (err) {
+    setAuthMsg("লগইন ব্যর্থ: ইমেইল বা পাসওয়ার্ড ভুল হতে পারে।");
+  }
+});
+
+document.getElementById("signupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(
+      document.getElementById("signupEmail").value.trim(),
+      document.getElementById("signupPassword").value);
+    await db.collection("users").doc(cred.user.uid).set({
+      name: document.getElementById("name").value.trim(),
+      phone: document.getElementById("phone").value.trim(),
+      email: cred.user.email,
+      role: "member",
+      approved: false,
+      won: false,
+      wonMonth: null,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await auth.signOut();
+    setAuthMsg("সাইনআপ সফল। অ্যাডমিন অনুমোদন দিলে আপনি লগইন করতে পারবেন।", "success");
+    e.target.reset();
+  } catch (err) {
+    setAuthMsg("সাইনআপ ব্যর্থ: " + err.message);
+  }
+});
+
+// ---------- রাউটিং: কে কোন পাতা দেখবে ----------
+auth.onAuthStateChanged(async (user) => {
+  document.getElementById("logoutBtn").classList.toggle("hidden", !user);
+  if (!user) return showView("loginView");
+
+  const snap = await db.collection("users").doc(user.uid).get();
+  if (!snap.exists) {
+    setAuthMsg("আপনার প্রোফাইল পাওয়া যায়নি। অ্যাডমিনের সাথে যোগাযোগ করুন।");
+    return showView("loginView");
+  }
+  const me = { id: snap.id, ...snap.data() };
+
+  if (me.role === "admin") return loadAdmin();
+  if (!me.approved) return showView("pendingView");
+  loadMember(me);
+});
+
+// ======================================================
+// সদস্যের পাতা
+// ======================================================
+async function loadMember(me) {
+  showView("memberView");
+  document.getElementById("welcome").textContent = `স্বাগতম, ${me.name}`;
+  document.getElementById("amount").textContent = formatBn(APP_SETTINGS.monthlyAmount);
+  document.getElementById("nextDraw").textContent = formatDate(nextDrawDate());
+
+  const paySnap = await db.collection("payments").doc(`${KEY}_${me.id}`).get();
+  const paid = paySnap.exists && paySnap.data().paid;
+  const payEl = document.getElementById("myPayStatus");
+  payEl.textContent = paid ? "পরিশোধিত ✔" : "বাকি";
+  payEl.className = paid ? "success" : "error";
+
+  document.getElementById("myWinStatus").textContent = me.won
+    ? "আমি জিতেছি, পরবর্তী লটারিতে আমার নাম থাকবে না"
+    : "যোগ্য, লটারিতে নাম আছে";
+
+  const drawsSnap = await db.collection("draws").get();
+  const draws = drawsSnap.docs.map((d) => d.data()).sort((a, b) => (a.month < b.month ? 1 : -1));
+  const thisMonth = draws.find((d) => d.month === KEY);
+  document.getElementById("thisWinner").textContent = thisMonth ? thisMonth.winnerName : "এখনো লটারি হয়নি।";
+
+  document.getElementById("historyBody").innerHTML = draws.map((d) => `
+    <tr><td>${esc(d.month)}</td><td>${esc(d.winnerName)}</td><td>${formatBn(d.amount || 0)}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="muted">এখনো কোনো লটারি হয়নি।</td></tr>`;
+
+  const noticeSnap = await db.collection("notices").orderBy("createdAt", "desc").limit(5).get();
+  if (!noticeSnap.empty) {
+    document.getElementById("notices").innerHTML = noticeSnap.docs
+      .map((d) => `<p style="margin:6px 0;">• ${esc(d.data().text)}</p>`).join("");
+  }
+}
+
+// ======================================================
+// অ্যাডমিনের পাতা
+// ======================================================
+async function loadAdmin() {
+  showView("adminView");
+  document.getElementById("monthTitle").textContent = "মাস: " + KEY;
+  document.getElementById("adminNextDraw").textContent = formatDate(nextDrawDate());
+
+  const usersSnap = await db.collection("users").get();
+  const all = usersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  pending = all.filter((u) => u.role !== "admin" && !u.approved);
+  members = all.filter((u) => u.role !== "admin" && u.approved);
+
+  const paySnap = await db.collection("payments").where("month", "==", KEY).get();
+  paidMap = {};
+  paySnap.forEach((d) => (paidMap[d.data().uid] = !!d.data().paid));
+
+  const drawSnap = await db.collection("draws").doc(KEY).get();
+  drawDoc = drawSnap.exists ? drawSnap.data() : null;
+
+  renderAdmin();
+}
+
+function renderAdmin() {
+  const paidCount = members.filter((m) => paidMap[m.id]).length;
+  document.getElementById("statTotal").textContent = members.length;
+  document.getElementById("statPaid").textContent = paidCount;
+  document.getElementById("statDue").textContent = members.length - paidCount;
+  document.getElementById("statAmount").textContent = formatBn(paidCount * APP_SETTINGS.monthlyAmount);
+
+  document.getElementById("pendingEmpty").classList.toggle("hidden", pending.length > 0);
+  document.getElementById("pendingBody").innerHTML = pending.map((u) => `
+    <tr><td>${esc(u.name)}</td><td>${esc(u.phone)}</td><td>${esc(u.email)}</td>
+    <td><button class="small" onclick="approveMember('${u.id}')">অনুমোদন</button></td></tr>`).join("");
+
+  document.getElementById("membersBody").innerHTML = members.map((m) => {
+    const paid = !!paidMap[m.id];
+    return `<tr>
+      <td>${esc(m.name)}</td><td>${esc(m.phone)}</td>
+      <td><button class="small ${paid ? "secondary" : ""}" onclick="togglePaid('${m.id}', ${paid})">
+        ${paid ? "পরিশোধিত ✔" : "পরিশোধ চিহ্নিত করুন"}</button></td>
+      <td>${m.won ? '<span class="badge bad">জিতেছেন</span>' : '<span class="badge ok">যোগ্য</span>'}</td>
+    </tr>`;
+  }).join("");
+
+  const drawStatus = document.getElementById("drawStatus");
+  const drawBtn = document.getElementById("drawBtn");
+  if (drawDoc) {
+    drawStatus.textContent = `এই মাসের বিজয়ী: ${drawDoc.winnerName} (লটারি সম্পন্ন)`;
+    drawBtn.disabled = true;
+  } else {
+    drawStatus.textContent = `এখনো লটারি হয়নি। যোগ্য সদস্য: ${eligibleList().length} জন`;
+    drawBtn.disabled = false;
+  }
+
+  document.getElementById("transferTo").innerHTML = eligibleList()
+    .map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
+}
+
+async function approveMember(uid) {
+  await db.collection("users").doc(uid).update({ approved: true });
+  loadAdmin();
+}
+
+async function togglePaid(uid, wasPaid) {
+  const nowPaid = !wasPaid;
+  await db.collection("payments").doc(`${KEY}_${uid}`).set({
+    uid, month: KEY, paid: nowPaid,
+    paidAt: nowPaid ? firebase.firestore.FieldValue.serverTimestamp() : null
+  });
+  loadAdmin();
+}
+
+async function runDraw() {
+  const msg = document.getElementById("drawMsg");
+  const drawRef = db.collection("draws").doc(KEY);
+  if ((await drawRef.get()).exists) {
+    msg.className = "msg error"; msg.textContent = "এই মাসের লটারি আগেই হয়েছে।"; return;
+  }
+  const pool = eligibleList();
+  if (pool.length === 0) {
+    msg.className = "msg error"; msg.textContent = "কোনো যোগ্য সদস্য নেই। সবাই জিতেছেন বা কিস্তি বাকি।"; return;
+  }
+  if (!confirm(`${pool.length} জনের মধ্যে লটারি চালাবেন?`)) return;
+
+  const winner = pool[Math.floor(Math.random() * pool.length)];
+  const batch = db.batch();
+  batch.set(drawRef, {
+    month: KEY,
+    winnerUid: winner.id,
+    winnerName: winner.name,
+    eligibleCount: pool.length,
+    amount: members.length * APP_SETTINGS.monthlyAmount,
+    drawnAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+  batch.update(db.collection("users").doc(winner.id), { won: true, wonMonth: KEY });
+  await batch.commit();
+  msg.className = "msg success"; msg.textContent = `বিজয়ী: ${winner.name}`;
+  loadAdmin();
+}
+
+async function transferPrize() {
+  const msg = document.getElementById("drawMsg");
+  if (!drawDoc) { msg.className = "msg error"; msg.textContent = "আগে লটারি চালান।"; return; }
+  const newUid = document.getElementById("transferTo").value;
+  if (!newUid) { msg.className = "msg error"; msg.textContent = "নতুন সদস্য নির্বাচন করুন।"; return; }
+  const newMember = members.find((m) => m.id === newUid);
+  if (!confirm(`পুরস্কার ${newMember.name}-কে হস্তান্তর করবেন?`)) return;
+
+  const batch = db.batch();
+  batch.update(db.collection("draws").doc(KEY), {
+    winnerUid: newUid, winnerName: newMember.name, transferredFrom: drawDoc.winnerUid
+  });
+  batch.update(db.collection("users").doc(drawDoc.winnerUid), { won: true, wonMonth: KEY });
+  batch.update(db.collection("users").doc(newUid), { won: true, wonMonth: KEY });
+  await batch.commit();
+  msg.className = "msg success"; msg.textContent = "হস্তান্তর সম্পন্ন।";
+  loadAdmin();
+}
+
+async function newCycle() {
+  const allWon = members.length > 0 && members.every((m) => m.won);
+  if (!allWon) return alert("সবাই এখনো জেতেননি। চক্র শেষ হয়নি।");
+  if (!confirm("নতুন চক্র শুরু করবেন? সবার নাম আবার লটারিতে ফিরবে।")) return;
+  const batch = db.batch();
+  members.forEach((m) => batch.update(db.collection("users").doc(m.id), { won: false, wonMonth: null }));
+  await batch.commit();
+  alert("নতুন চক্র শুরু হয়েছে।");
+  loadAdmin();
+}
+
+async function postNotice() {
+  const text = document.getElementById("noticeText").value.trim();
+  if (!text) return;
+  await db.collection("notices").add({
+    text, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+  document.getElementById("noticeText").value = "";
+  alert("নোটিশ প্রকাশিত হয়েছে।");
+}
+</script>
+</body>
+</html>
